@@ -152,10 +152,10 @@ class OffloadWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         // Use the real on-disk size; MediaStore can be stale.
         val size = resolver.openFileDescriptor(item.uri, "r")?.use { it.statSize } ?: item.size
         val drive = DriveFolders.client(ctx)
-        val folder = DriveFolders.forType(drive, prefs, item.type)
+        val folder = DriveFolders.forItem(drive, prefs, item.type, item.relativePath)
 
         val props = mapOf(
-            "relPath" to item.relativePath.take(100),
+            "relPath" to utf8Prefix(item.relativePath, 110),
             "dateMs" to item.dateMs.toString(),
             "type" to item.type.name,
         )
@@ -215,5 +215,21 @@ class OffloadWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         Notifier.result(applicationContext, title, message)
         val data = workDataOf(KEY_MESSAGE to message)
         return if (ok) Result.success(data) else Result.failure(data)
+    }
+
+    /** Drive limits each appProperty (key + value) to 124 UTF-8 bytes. */
+    private fun utf8Prefix(s: String, maxBytes: Int): String {
+        val sb = StringBuilder()
+        var bytes = 0
+        var i = 0
+        while (i < s.length) {
+            val cp = s.codePointAt(i)
+            val n = String(Character.toChars(cp)).toByteArray(Charsets.UTF_8).size
+            if (bytes + n > maxBytes) break
+            sb.appendCodePoint(cp)
+            bytes += n
+            i += Character.charCount(cp)
+        }
+        return sb.toString()
     }
 }

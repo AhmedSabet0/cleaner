@@ -10,7 +10,8 @@ and brings any file back to the phone with one tap.
    folders, `Android/data`, favorites, and anything newer than *Keep recent days*).
 2. **Plan** – picks the oldest (or largest) files until `used − target` bytes would be freed,
    and checks there is room in Google Drive.
-3. **Upload** – resumable upload in 8 MiB chunks to `Cleaner Backup/{Videos,Images,Audio}`.
+3. **Upload** – resumable upload in 8 MiB chunks to `Cleaner Backup/{Images,Videos,Audio}/<phone folder>`,
+   e.g. `Images/Camera`, `Images/Screenshots`, `Images/WhatsApp Images/Sent`, `Audio/Recordings`.
 4. **Verify** – compares size + MD5 of the bytes sent with what Drive reports.
    **Nothing is deleted unless this check passes.**
 5. **Delete** – with *All files access* the local file is deleted right away; otherwise

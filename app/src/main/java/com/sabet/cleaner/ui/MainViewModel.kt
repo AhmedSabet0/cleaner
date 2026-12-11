@@ -20,6 +20,7 @@ import com.sabet.cleaner.data.Status
 import com.sabet.cleaner.data.StorageInfo
 import com.sabet.cleaner.drive.DriveAbout
 import com.sabet.cleaner.drive.DriveAuth
+import com.sabet.cleaner.drive.DriveClient
 import com.sabet.cleaner.drive.DriveFolders
 import com.sabet.cleaner.drive.NeedsSignInException
 import com.sabet.cleaner.work.Scheduler
@@ -147,6 +148,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun onSignedIn(token: String?) {
         DriveAuth.remember(token)
         prefs.clearFolderCache()
+        DriveFolders.forget()
         refreshDrive()
     }
 
@@ -208,22 +210,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 var added = 0
                 withContext(Dispatchers.IO) {
                     for (type in MediaType.entries) {
-                        val folder = DriveFolders.forType(drive, prefs, type)
-                        for (f in drive.listChildren(folder)) {
-                            if (db.byDriveId(f.id) != null) continue
-                            db.insert(
-                                CloudItem(
-                                    id = 0, driveId = f.id, name = f.name,
-                                    relativePath = f.appProperties["relPath"] ?: "",
-                                    mime = f.mimeType, size = f.size, md5 = f.md5,
-                                    dateMs = f.appProperties["dateMs"]?.toLongOrNull() ?: 0L,
-                                    type = runCatching { MediaType.valueOf(f.appProperties["type"] ?: "") }
-                                        .getOrDefault(type),
-                                    status = Status.OFFLOADED, localUri = null, localPath = null,
-                                    offloadedAt = System.currentTimeMillis(),
+                        // Walk the type folder and all its sub-folders.
+                        val stack = ArrayDeque(listOf(DriveFolders.forType(drive, prefs, type)))
+                        while (stack.isNotEmpty()) {
+                            for (f in drive.listChildren(stack.removeLast())) {
+                                if (f.mimeType == DriveClient.FOLDER_MIME) { stack.add(f.id); continue }
+                                if (db.byDriveId(f.id) != null) continue
+                                db.insert(
+                                    CloudItem(
+                                        id = 0, driveId = f.id, name = f.name,
+                                        relativePath = f.appProperties["relPath"] ?: "",
+                                        mime = f.mimeType, size = f.size, md5 = f.md5,
+                                        dateMs = f.appProperties["dateMs"]?.toLongOrNull() ?: 0L,
+                                        type = runCatching { MediaType.valueOf(f.appProperties["type"] ?: "") }
+                                            .getOrDefault(type),
+                                        status = Status.OFFLOADED, localUri = null, localPath = null,
+                                        offloadedAt = System.currentTimeMillis(),
+                                    )
                                 )
-                            )
-                            added++
+                                added++
+                            }
                         }
                     }
                 }
