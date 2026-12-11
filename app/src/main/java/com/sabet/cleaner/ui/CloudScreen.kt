@@ -1,5 +1,6 @@
 package com.sabet.cleaner.ui
 
+import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,9 +30,11 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.work.WorkInfo
+import com.sabet.cleaner.OpenActivity
 import com.sabet.cleaner.data.MediaType
 import com.sabet.cleaner.data.Status
 import com.sabet.cleaner.data.formatBytes
@@ -48,6 +51,7 @@ fun CloudScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
     var query by remember { mutableStateOf("") }
     val selected: SnapshotStateList<Long> = remember { emptyList<Long>().toMutableStateList() }
     val df = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
+    val context = LocalContext.current
 
     val visible = cloud
         .filter { it.status == Status.OFFLOADED || it.status == Status.RESTORE_QUEUED || it.status == Status.RESTORED }
@@ -131,10 +135,21 @@ fun CloudScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
                             style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    when (item.status) {
-                        Status.OFFLOADED -> TextButton(onClick = { vm.restore(listOf(item.id)) }) { Text("Restore") }
-                        Status.RESTORE_QUEUED -> Text("Queued", style = MaterialTheme.typography.labelSmall)
-                        Status.RESTORED -> Text("On phone", style = MaterialTheme.typography.labelSmall)
+                    if (item.status == Status.RESTORE_QUEUED) {
+                        Text("Queued", style = MaterialTheme.typography.labelSmall)
+                    } else {
+                        // Downloads (if needed) and opens the file.
+                        TextButton(onClick = {
+                            context.startActivity(
+                                Intent(context, OpenActivity::class.java)
+                                    .putExtra(OpenActivity.EXTRA_ITEM_ID, item.id)
+                            )
+                        }) { Text("Open") }
+                        if (item.status == Status.OFFLOADED) {
+                            TextButton(onClick = { vm.restore(listOf(item.id)) }) { Text("Restore") }
+                        } else {
+                            Text("On phone", style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                 }
                 HorizontalDivider()

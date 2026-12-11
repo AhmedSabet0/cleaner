@@ -10,6 +10,7 @@ import com.sabet.cleaner.data.GB
 import com.sabet.cleaner.data.MediaItem
 import com.sabet.cleaner.data.MediaScanner
 import com.sabet.cleaner.data.OffloadDb
+import com.sabet.cleaner.data.Placeholder
 import com.sabet.cleaner.data.Prefs
 import com.sabet.cleaner.data.Status
 import com.sabet.cleaner.data.formatBytes
@@ -118,6 +119,7 @@ class OffloadWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 
             if (allFiles && deleteLocal(item)) {
                 db.setStatus(record, Status.OFFLOADED)
+                db.byId(record)?.let { db.setPlaceholder(record, Placeholder.write(applicationContext, it)) }
                 freed += item.size
             } else {
                 db.setStatus(record, Status.PENDING_DELETE)

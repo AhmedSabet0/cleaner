@@ -35,11 +35,13 @@ data class CloudItem(
     val localUri: String?,
     val localPath: String?,
     val offloadedAt: Long,
+    /** Where the small ".cloud" stand-in file lives ("file:/…" path or content:// uri). */
+    val placeholder: String? = null,
 )
 
 /** Local index of everything the app has put in Google Drive. */
 class OffloadDb private constructor(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "offload.db", null, 1) {
+    SQLiteOpenHelper(context.applicationContext, "offload.db", null, 2) {
 
     companion object {
         @Volatile private var instance: OffloadDb? = null
@@ -65,7 +67,8 @@ class OffloadDb private constructor(context: Context) :
               status TEXT NOT NULL,
               local_uri TEXT,
               local_path TEXT,
-              offloaded_at INTEGER NOT NULL
+              offloaded_at INTEGER NOT NULL,
+              placeholder TEXT
             )
             """.trimIndent()
         )
@@ -73,7 +76,9 @@ class OffloadDb private constructor(context: Context) :
         db.execSQL("CREATE INDEX idx_local ON items(rel_path, name, size)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) db.execSQL("ALTER TABLE items ADD COLUMN placeholder TEXT")
+    }
 
     private fun Cursor.toItem() = CloudItem(
         id = getLong(getColumnIndexOrThrow("id")),
@@ -89,6 +94,7 @@ class OffloadDb private constructor(context: Context) :
         localUri = getString(getColumnIndexOrThrow("local_uri")),
         localPath = getString(getColumnIndexOrThrow("local_path")),
         offloadedAt = getLong(getColumnIndexOrThrow("offloaded_at")),
+        placeholder = getString(getColumnIndexOrThrow("placeholder")),
     )
 
     private fun query(where: String?, args: Array<String>?, order: String = "date_ms DESC"): List<CloudItem> =
@@ -103,6 +109,13 @@ class OffloadDb private constructor(context: Context) :
             "status IN (${statuses.joinToString(",") { "?" }})",
             arrayOf(*statuses),
         )
+
+    fun byId(id: Long): CloudItem? = query("id = ?", arrayOf(id.toString())).firstOrNull()
+
+    fun setPlaceholder(id: Long, ref: String?) {
+        val v = ContentValues().apply { put("placeholder", ref) }
+        writableDatabase.update("items", v, "id = ?", arrayOf(id.toString()))
+    }
 
     fun byDriveId(driveId: String): CloudItem? =
         query("drive_id = ?", arrayOf(driveId)).firstOrNull()
@@ -126,6 +139,7 @@ class OffloadDb private constructor(context: Context) :
             put("local_uri", item.localUri)
             put("local_path", item.localPath)
             put("offloaded_at", item.offloadedAt)
+            put("placeholder", item.placeholder)
         }
         return writableDatabase.insertWithOnConflict("items", null, v, SQLiteDatabase.CONFLICT_IGNORE)
     }

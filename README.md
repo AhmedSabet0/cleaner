@@ -15,7 +15,12 @@ and brings any file back to the phone with one tap.
    **Nothing is deleted unless this check passes.**
 5. **Delete** – with *All files access* the local file is deleted right away; otherwise
    it waits for you to confirm in the Android delete popup ("Delete from phone" button).
-6. **Restore** – the *In Drive* tab lists everything that was moved. Tap **Restore**
+6. **Placeholder** – a tiny `<name>.cloud` file (~500 bytes) is left where the original was
+   (or in `Documents/Cleaner/<folder>` without *All files access*). Open it from any file
+   manager → Cleaner downloads the original from Drive, puts it back in its place and opens it.
+   The first time, the file manager may ask which app to use: pick **Cleaner → Always**.
+   Gallery apps don't show `.cloud` files; use a file manager or the *In Drive* tab (**Open**).
+7. **Restore** – the *In Drive* tab lists everything that was moved. Tap **Restore**
    (or select many) and the files download back to their original folder
    (or `Pictures|Movies|Music/Restored` if the original folder is not writable).
    The Drive copy is kept as a backup.

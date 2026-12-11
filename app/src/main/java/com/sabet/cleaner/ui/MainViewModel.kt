@@ -13,6 +13,7 @@ import com.sabet.cleaner.data.MediaScanner
 import com.sabet.cleaner.data.MediaType
 import com.sabet.cleaner.data.OffloadDb
 import com.sabet.cleaner.data.Order
+import com.sabet.cleaner.data.Placeholder
 import com.sabet.cleaner.data.Plan
 import com.sabet.cleaner.data.Prefs
 import com.sabet.cleaner.data.Status
@@ -189,8 +190,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             if (ok) withContext(Dispatchers.IO) {
                 val set = uris.map { it.toString() }.toSet()
-                db.byStatus(Status.PENDING_DELETE).filter { it.localUri in set }
-                    .forEach { db.setStatus(it.id, Status.OFFLOADED) }
+                db.byStatus(Status.PENDING_DELETE).filter { it.localUri in set }.forEach {
+                    db.setStatus(it.id, Status.OFFLOADED)
+                    db.setPlaceholder(it.id, Placeholder.write(ctx, it))
+                }
             }
             toast(if (ok) "Deleted ${uris.size} file(s) from the phone" else "Delete cancelled — files kept")
             refresh()
