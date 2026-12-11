@@ -145,6 +145,13 @@ fun CloudScreen(vm: MainViewModel, modifier: Modifier = Modifier) {
                                     .putExtra(OpenActivity.EXTRA_ITEM_ID, item.id)
                             )
                         }) { Text("Open") }
+                        TextButton(onClick = {
+                            context.startActivity(
+                                Intent(context, OpenActivity::class.java)
+                                    .putExtra(OpenActivity.EXTRA_ITEM_ID, item.id)
+                                    .putExtra(OpenActivity.EXTRA_SHARE, true)
+                            )
+                        }) { Text("Share") }
                         if (item.status == Status.OFFLOADED) {
                             TextButton(onClick = { vm.restore(listOf(item.id)) }) { Text("Restore") }
                         } else {

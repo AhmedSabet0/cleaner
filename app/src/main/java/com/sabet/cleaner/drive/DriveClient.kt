@@ -320,4 +320,18 @@ class DriveClient(private val tokenProvider: suspend (forceRefresh: Boolean) -> 
             out.flush()
         }
     }
+
+    /** Downloads a JPEG thumbnail (longest side ≈ [px]) of an image/video. Returns false if none. */
+    suspend fun thumbnail(fileId: String, px: Int, out: OutputStream): Boolean = authed { token ->
+        val link = http.newCall(
+            Request.Builder().url("$API/files/$fileId?fields=thumbnailLink").auth(token).build()
+        ).execute().use { r -> JSONObject(r.bodyOrThrow()).optString("thumbnailLink") }
+        if (link.isEmpty()) return@authed false
+        val sized = link.replace(Regex("=s\\d+$"), "=s$px")
+        http.newCall(Request.Builder().url(sized).auth(token).build()).execute().use { r ->
+            if (!r.isSuccessful) return@use false
+            r.body!!.byteStream().copyTo(out)
+            true
+        }
+    }
 }

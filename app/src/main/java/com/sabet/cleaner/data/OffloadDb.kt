@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import com.sabet.cleaner.docs.CleanerDocumentsProvider
 
 enum class MediaType(val folderName: String) {
     IMAGE("Images"), VIDEO("Videos"), AUDIO("Audio")
@@ -40,14 +41,14 @@ data class CloudItem(
 )
 
 /** Local index of everything the app has put in Google Drive. */
-class OffloadDb private constructor(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "offload.db", null, 2) {
+class OffloadDb private constructor(private val appContext: Context) :
+    SQLiteOpenHelper(appContext, "offload.db", null, 2) {
 
     companion object {
         @Volatile private var instance: OffloadDb? = null
         fun get(context: Context): OffloadDb =
             instance ?: synchronized(this) {
-                instance ?: OffloadDb(context).also { instance = it }
+                instance ?: OffloadDb(context.applicationContext).also { instance = it }
             }
     }
 
@@ -142,6 +143,7 @@ class OffloadDb private constructor(context: Context) :
             put("placeholder", item.placeholder)
         }
         return writableDatabase.insertWithOnConflict("items", null, v, SQLiteDatabase.CONFLICT_IGNORE)
+            .also { changed() }
     }
 
     fun setStatus(id: Long, status: String, localUri: String? = null, localPath: String? = null) {
@@ -154,6 +156,12 @@ class OffloadDb private constructor(context: Context) :
             }
         }
         writableDatabase.update("items", v, "id = ?", arrayOf(id.toString()))
+        changed()
+    }
+
+    /** Refresh the "Cleaner" entry in other apps' file pickers. */
+    private fun changed() {
+        runCatching { CleanerDocumentsProvider.notifyChanged(appContext) }
     }
 
     fun setStatusBulk(ids: Collection<Long>, status: String) {

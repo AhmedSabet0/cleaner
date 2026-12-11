@@ -20,7 +20,15 @@ and brings any file back to the phone with one tap.
    manager → Cleaner downloads the original from Drive, puts it back in its place and opens it.
    The first time, the file manager may ask which app to use: pick **Cleaner → Always**.
    Gallery apps don't show `.cloud` files; use a file manager or the *In Drive* tab (**Open**).
-7. **Restore** – the *In Drive* tab lists everything that was moved. Tap **Restore**
+7. **Use from other apps** – Cleaner registers a *Documents provider*, so a
+   **"Cleaner (Google Drive)"** entry appears in the Android file picker (side menu) with
+   Photos / Videos / Audio folders, thumbnails, search and Recents. Any app that uses the
+   system picker (WhatsApp *Document*, Gmail, Telegram *File*, browsers, Drive uploads…) can
+   pick a moved file; it is downloaded on demand to a temporary cache (max 3 GB, oldest
+   removed first) and handed to that app — the gallery stays clean.
+   Apps with their own built-in gallery picker (e.g. WhatsApp's photo grid) read only real
+   files, so for those use **Share** in the *In Drive* tab → pick WhatsApp.
+8. **Restore** – the *In Drive* tab lists everything that was moved. Tap **Restore**
    (or select many) and the files download back to their original folder
    (or `Pictures|Movies|Music/Restored` if the original folder is not writable).
    The Drive copy is kept as a backup.

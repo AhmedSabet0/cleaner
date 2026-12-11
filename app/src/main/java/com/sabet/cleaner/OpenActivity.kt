@@ -37,6 +37,8 @@ import com.sabet.cleaner.data.Placeholder
 import com.sabet.cleaner.data.Restorer
 import com.sabet.cleaner.data.Status
 import com.sabet.cleaner.data.formatBytes
+import com.sabet.cleaner.docs.CleanerDocumentsProvider
+import com.sabet.cleaner.docs.DocCache
 import com.sabet.cleaner.drive.NeedsSignInException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -55,6 +57,7 @@ data class OpenState(
     val needsSignIn: Boolean = false,
     val openUri: Uri? = null,
     val openMime: String? = null,
+    val share: Boolean = false,
 )
 
 class OpenViewModel(app: Application) : AndroidViewModel(app) {
@@ -70,6 +73,11 @@ class OpenViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val item = withContext(Dispatchers.IO) { resolveItem(intent) }
                     ?: return@launch fail("This is not a Cleaner placeholder file.")
+
+                if (intent.getBooleanExtra(OpenActivity.EXTRA_SHARE, false)) {
+                    share(item)
+                    return@launch
+                }
 
                 // Already on the phone? Just open it.
                 if (item.status == Status.RESTORED && item.localUri != null && exists(Uri.parse(item.localUri))) {
@@ -100,6 +108,25 @@ class OpenViewModel(app: Application) : AndroidViewModel(app) {
                 fail("Download failed: ${e.message}")
             }
         }
+    }
+
+    /** Downloads to the temporary cache (not the gallery) and hands it to the share sheet. */
+    private suspend fun share(item: CloudItem) {
+        if (item.status == Status.RESTORED && item.localUri != null && exists(Uri.parse(item.localUri))) {
+            _state.value = OpenState(title = item.name, openUri = Uri.parse(item.localUri), openMime = item.mime, share = true)
+            return
+        }
+        _state.value = OpenState(title = "Downloading ${item.name}", detail = "0 / ${formatBytes(item.size)}", progress = 0f)
+        DocCache.fetch(ctx, item) { got ->
+            _state.value = _state.value.copy(
+                detail = "${formatBytes(got)} / ${formatBytes(item.size)}",
+                progress = if (item.size > 0) got.toFloat() / item.size else null,
+            )
+        }
+        _state.value = OpenState(
+            title = item.name, progress = 1f,
+            openUri = CleanerDocumentsProvider.documentUri(item), openMime = item.mime, share = true,
+        )
     }
 
     private fun fail(msg: String) {
@@ -145,6 +172,7 @@ class OpenViewModel(app: Application) : AndroidViewModel(app) {
 class OpenActivity : ComponentActivity() {
     companion object {
         const val EXTRA_ITEM_ID = "item_id"
+        const val EXTRA_SHARE = "share"
     }
 
     private val vm: OpenViewModel by viewModels()
@@ -160,10 +188,20 @@ class OpenActivity : ComponentActivity() {
 
                 LaunchedEffect(s.openUri) {
                     val uri = s.openUri ?: return@LaunchedEffect
-                    val view = Intent(Intent.ACTION_VIEW)
-                        .setDataAndType(uri, s.openMime ?: "*/*")
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                    runCatching { startActivity(view) }
+                    val next = if (s.share) {
+                        val send = Intent(Intent.ACTION_SEND)
+                            .setType(s.openMime ?: "*/*")
+                            .putExtra(Intent.EXTRA_STREAM, uri)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        send.clipData = android.content.ClipData.newRawUri(null, uri)
+                        Intent.createChooser(send, null)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    } else {
+                        Intent(Intent.ACTION_VIEW)
+                            .setDataAndType(uri, s.openMime ?: "*/*")
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    runCatching { startActivity(next) }
                     finish()
                 }
 
